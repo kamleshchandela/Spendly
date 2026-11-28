@@ -13,12 +13,10 @@ import {
   Easing,
   Image,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { Colors } from '../../theme/colors';
-import { Spacing } from '../../theme/spacing';
 
 interface AnimatedSplashScreenProps {
   isReady: boolean;
@@ -33,13 +31,16 @@ export function AnimatedSplashScreen({
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const exitScaleAnim = useRef(new Animated.Value(1)).current;
 
-  // Gentle floating / breathing idle animation
-  const floatAnim = useRef(new Animated.Value(0)).current;
-  const pulseAnim = useRef(new Animated.Value(1)).current;
+  // Entrance animations
+  const logoEntranceScale = useRef(new Animated.Value(0.82)).current;
+  const logoEntranceOpacity = useRef(new Animated.Value(0)).current;
 
-  // Content entrance animation
-  const contentFadeAnim = useRef(new Animated.Value(0)).current;
-  const contentSlideAnim = useRef(new Animated.Value(14)).current;
+  // Soft circular ripple & breathing idle animations
+  const rippleAnim1 = useRef(new Animated.Value(0)).current;
+  const rippleAnim2 = useRef(new Animated.Value(0)).current;
+  const logoFloatAnim = useRef(new Animated.Value(0)).current;
+  const logoBreatheAnim = useRef(new Animated.Value(1)).current;
+  const orbitRotateAnim = useRef(new Animated.Value(0)).current;
 
   const [hasStartedExit, setHasStartedExit] = useState(false);
   const mountTimeRef = useRef(Date.now());
@@ -48,66 +49,126 @@ export function AnimatedSplashScreen({
     // Hide native splash screen once custom animated splash is mounted
     SplashScreen.hideAsync().catch(() => {});
 
-    // Entrance animation
+    // Logo entrance animation (spring-like gentle scale & fade-in)
     Animated.parallel([
-      Animated.timing(contentFadeAnim, {
+      Animated.timing(logoEntranceOpacity, {
         toValue: 1,
-        duration: 450,
+        duration: 480,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
-      Animated.timing(contentSlideAnim, {
-        toValue: 0,
-        duration: 450,
-        easing: Easing.out(Easing.cubic),
+      Animated.timing(logoEntranceScale, {
+        toValue: 1,
+        duration: 520,
+        easing: Easing.out(Easing.back(1.2)),
         useNativeDriver: true,
       }),
     ]).start();
 
-    // Floating loop (gentle hover)
+    // Circular ripple 1 (soft expanding outer ring)
+    const rippleLoop1 = Animated.loop(
+      Animated.sequence([
+        Animated.timing(rippleAnim1, {
+          toValue: 1,
+          duration: 2400,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(rippleAnim1, {
+          toValue: 0,
+          duration: 2400,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+
+    // Circular ripple 2 (middle breathing aura with slight phase shift)
+    const rippleLoop2 = Animated.loop(
+      Animated.sequence([
+        Animated.timing(rippleAnim2, {
+          toValue: 1,
+          duration: 2000,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(rippleAnim2, {
+          toValue: 0,
+          duration: 2000,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+
+    // Subtle gentle float hover
     const floatLoop = Animated.loop(
       Animated.sequence([
-        Animated.timing(floatAnim, {
+        Animated.timing(logoFloatAnim, {
           toValue: 1,
-          duration: 1800,
+          duration: 1700,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
-        Animated.timing(floatAnim, {
+        Animated.timing(logoFloatAnim, {
           toValue: 0,
-          duration: 1800,
+          duration: 1700,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
       ])
     );
 
-    // Pulse loop (soft ambient glow expansion)
-    const pulseLoop = Animated.loop(
+    // Subtle breathing scale on the logo
+    const breatheLoop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1.05,
-          duration: 2000,
+        Animated.timing(logoBreatheAnim, {
+          toValue: 1.03,
+          duration: 1800,
           easing: Easing.inOut(Easing.ease),
           useNativeDriver: true,
         }),
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 2000,
+        Animated.timing(logoBreatheAnim, {
+          toValue: 0.99,
+          duration: 1800,
           easing: Easing.inOut(Easing.ease),
           useNativeDriver: true,
         }),
       ])
     );
 
+    // Slow circular orbit rotation
+    const orbitLoop = Animated.loop(
+      Animated.timing(orbitRotateAnim, {
+        toValue: 1,
+        duration: 12000,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
+    );
+
+    rippleLoop1.start();
+    rippleLoop2.start();
     floatLoop.start();
-    pulseLoop.start();
+    breatheLoop.start();
+    orbitLoop.start();
 
     return () => {
+      rippleLoop1.stop();
+      rippleLoop2.stop();
       floatLoop.stop();
-      pulseLoop.stop();
+      breatheLoop.stop();
+      orbitLoop.stop();
     };
-  }, [contentFadeAnim, contentSlideAnim, floatAnim, pulseAnim]);
+  }, [
+    logoEntranceOpacity,
+    logoEntranceScale,
+    rippleAnim1,
+    rippleAnim2,
+    logoFloatAnim,
+    logoBreatheAnim,
+    orbitRotateAnim,
+  ]);
 
   // Handle smooth transition out when app is ready
   useEffect(() => {
@@ -115,7 +176,7 @@ export function AnimatedSplashScreen({
 
     // Ensure splash is visible for at least 800ms for a silky smooth feel
     const elapsed = Date.now() - mountTimeRef.current;
-    const minDisplayTime = 850;
+    const minDisplayTime = 800;
     const delay = Math.max(0, minDisplayTime - elapsed);
 
     const timer = setTimeout(() => {
@@ -129,7 +190,7 @@ export function AnimatedSplashScreen({
           useNativeDriver: true,
         }),
         Animated.timing(exitScaleAnim, {
-          toValue: 1.05,
+          toValue: 1.08,
           duration: 380,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
@@ -142,10 +203,35 @@ export function AnimatedSplashScreen({
     return () => clearTimeout(timer);
   }, [isReady, hasStartedExit, fadeAnim, exitScaleAnim, onAnimationComplete]);
 
-  // Interpolations
-  const translateY = floatAnim.interpolate({
+  // Interpolations for soft circular animation
+  const rippleScale1 = rippleAnim1.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, -8],
+    outputRange: [1, 1.28],
+  });
+
+  const rippleOpacity1 = rippleAnim1.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0.35, 0.55, 0.2],
+  });
+
+  const rippleScale2 = rippleAnim2.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.16],
+  });
+
+  const rippleOpacity2 = rippleAnim2.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0.45, 0.7, 0.35],
+  });
+
+  const translateY = logoFloatAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -7],
+  });
+
+  const orbitRotation = orbitRotateAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
   });
 
   return (
@@ -159,53 +245,63 @@ export function AnimatedSplashScreen({
       ]}
       pointerEvents={hasStartedExit ? 'none' : 'auto'}
     >
-      <Animated.View
-        style={[
-          styles.content,
-          {
-            opacity: contentFadeAnim,
-            transform: [{ translateY: contentSlideAnim }],
-          },
-        ]}
-      >
-        {/* Soft Ambient Radial Background Halo */}
+      <View style={styles.centerStage}>
+        {/* Outer Circular Ripple Ring */}
         <Animated.View
           style={[
-            styles.glowRing,
+            styles.outerRippleRing,
             {
-              transform: [{ scale: pulseAnim }],
+              transform: [{ scale: rippleScale1 }],
+              opacity: rippleOpacity1,
             },
           ]}
         />
 
-        {/* Floating 3D Rupee Wallet Logo */}
+        {/* Middle Circular Halo Ring */}
         <Animated.View
           style={[
-            styles.walletWrapper,
+            styles.middleHaloRing,
             {
-              transform: [{ translateY }],
+              transform: [{ scale: rippleScale2 }],
+              opacity: rippleOpacity2,
+            },
+          ]}
+        />
+
+        {/* Subtle Rotating Circular Accent Orbit */}
+        <Animated.View
+          style={[
+            styles.circularOrbit,
+            {
+              transform: [{ rotate: orbitRotation }],
+            },
+          ]}
+        />
+
+        {/* Inner Soft White Circular Base Glow */}
+        <View style={styles.innerCircularBase} />
+
+        {/* Floating 3D Rupee Wallet Logo (Pure Logo Only - Zero Text) */}
+        <Animated.View
+          style={[
+            styles.logoContainer,
+            {
+              opacity: logoEntranceOpacity,
+              transform: [
+                { scale: logoEntranceScale },
+                { scale: logoBreatheAnim },
+                { translateY },
+              ],
             },
           ]}
         >
           <Image
             source={require('../../../assets/images/splash-icon.png')}
-            style={styles.walletImage}
+            style={styles.logoImage}
             resizeMode="contain"
           />
         </Animated.View>
-
-        {/* Brand Typography */}
-        <View style={styles.brandWrapper}>
-          <Text style={styles.appName}>Spendly</Text>
-          <Text style={styles.appTagline}>Smart Personal Finance</Text>
-        </View>
-
-        {/* Soft Modern Footer Pill */}
-        <View style={styles.footerPill}>
-          <View style={styles.footerDot} />
-          <Text style={styles.footerText}>Secure • Offline • Personal</Text>
-        </View>
-      </Animated.View>
+      </View>
     </Animated.View>
   );
 }
@@ -222,75 +318,57 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     zIndex: 1000,
   },
-  content: {
+  centerStage: {
+    width: 280,
+    height: 280,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: Spacing['2xl'],
+    position: 'relative',
   },
-  glowRing: {
+  outerRippleRing: {
     position: 'absolute',
-    top: -15,
-    width: 240,
-    height: 240,
-    borderRadius: 120,
+    width: 250,
+    height: 250,
+    borderRadius: 125,
     backgroundColor: Colors.primarySoft,
-    opacity: 0.65,
   },
-  walletWrapper: {
-    width: 170,
-    height: 160,
+  middleHaloRing: {
+    position: 'absolute',
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: '#D6EFE1',
+  },
+  circularOrbit: {
+    position: 'absolute',
+    width: 216,
+    height: 216,
+    borderRadius: 108,
+    borderWidth: 1.5,
+    borderColor: '#BFE7D1',
+    borderStyle: 'dashed',
+    opacity: 0.75,
+  },
+  innerCircularBase: {
+    position: 'absolute',
+    width: 156,
+    height: 156,
+    borderRadius: 78,
+    backgroundColor: Colors.bgCard,
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.12,
+    shadowRadius: 18,
+    elevation: 4,
+  },
+  logoContainer: {
+    width: 164,
+    height: 154,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: Spacing.xl,
   },
-  walletImage: {
+  logoImage: {
     width: '100%',
     height: '100%',
-  },
-  brandWrapper: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: Spacing['3xl'],
-  },
-  appName: {
-    fontSize: 34,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-    letterSpacing: -0.6,
-  },
-  appTagline: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: Colors.textSecondary,
-    letterSpacing: 0.3,
-    marginTop: 4,
-  },
-  footerPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.bgCard,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    shadowColor: Colors.textPrimary,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
-    gap: 8,
-  },
-  footerDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: Colors.primary,
-  },
-  footerText: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: Colors.textSecondary,
-    letterSpacing: 0.2,
   },
 });

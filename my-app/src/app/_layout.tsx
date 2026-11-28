@@ -1,3 +1,4 @@
+
 /**
  * Spendly - Personal Finance & Expense Tracker
  * Copyright (c) 2026 Spendly. All rights reserved.
